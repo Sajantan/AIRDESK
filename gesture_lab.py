@@ -103,7 +103,7 @@ class FingerScope(Scope):
         used = []
         for name, i, extended in zip(FINGERS, TIP_IDS, hand.ext):
             x, y = hand.p[i, :2] * [w * s, h * s]
-            color = QColor(CYAN if extended else "#ced8e6")
+            color = QColor(self.accent if extended else "#ced8e6")
             width = p.fontMetrics().horizontalAdvance(name) + 16
             left = max(0, min(x - width / 2, w * s - width))
             for offset in (-34, 12, -60, 38, -86, 64, -112, 90, -138, 116):
@@ -111,10 +111,13 @@ class FingerScope(Scope):
                 if not any(rect.intersects(old) for old in used):
                     break
             used.append(rect)
-            p.setPen(QPen(color, 1.5))
-            p.drawLine(QPointF(x, y), rect.center())
-            p.setBrush(color)
-            p.drawEllipse(QPointF(x, y), 4, 4)
+            p.setPen(QPen(color, 1))
+            tip = QPointF(x, y)
+            delta = rect.center() - tip
+            distance = (delta.x() ** 2 + delta.y() ** 2) ** 0.5
+            gap = (10 if i == 8 else 5) * max(0.65, min(1.4, h * s / 480))
+            if distance > gap:
+                p.drawLine(tip + delta * (gap / distance), rect.center())
             p.setBrush(QColor("#081727"))
             p.drawRoundedRect(rect, 6, 6)
             p.drawText(rect, Qt.AlignCenter, name)

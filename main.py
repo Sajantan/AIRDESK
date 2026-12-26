@@ -254,6 +254,8 @@ class App(QWidget):
             self.wizard.scope,
         ):
             scope.skeleton = not c["hand_surface"]
+            scope.accent = CYAN if c["theme"] == "Ion" else "#66aaff"
+        self.browser.lab.scope.accent = self.screen.accent
         self.status()
 
     def apply(self, c, name=None):

@@ -14,13 +14,11 @@ from PySide6.QtGui import (
     QLinearGradient,
     QPainter,
     QPainterPath,
-    QPolygonF,
-    QFont,
     QPen,
 )
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 
-from vision import EDGES
+from vision import TIP_IDS
 
 CYAN = "#00E5FF"
 FINGER_BONES = [(0, base) for base in (1, 5, 9, 13, 17)] + [
@@ -28,17 +26,27 @@ FINGER_BONES = [(0, base) for base in (1, 5, 9, 13, 17)] + [
 ]
 
 
-def draw_landmarks(p, hand, w, h):
-    """Five wrist-to-tip chains aligned to the currently displayed image."""
+def draw_landmarks(p, hand, w, h, accent):
+    """Outline strokes for contrast on both bright and dark camera images."""
     points = [QPointF(float(x * w), float(y * h)) for x, y, _ in hand.p]
-    stroke = max(1.4, min(2.6, h / 235))
-    p.setPen(QPen(QColor("#39ff14"), stroke, Qt.SolidLine, Qt.RoundCap))
-    p.drawLines([QLineF(points[i], points[j]) for i, j in FINGER_BONES])
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor("#ff162b"))
-    for point in points:
-        p.drawEllipse(point, stroke * 1.14, stroke * 1.14)
+    lines = [QLineF(points[i], points[j]) for i, j in FINGER_BONES]
+    unit = max(0.65, min(1.4, h / 480))
+    ink = QColor("#ce051727")
+    light = QColor(accent)
+    p.save()
+    for color, width in ((ink, 3.6), (light, 1.8)):
+        p.setPen(QPen(color, unit * width, Qt.SolidLine, Qt.RoundCap))
+        p.drawLines(lines)
+    p.setPen(QPen(ink, 1.2 * unit))
+    p.setBrush(QColor("#e8fcff"))
+    for i, point in enumerate(points):
+        radius = (3.8 if i in TIP_IDS else 2.6) * unit
+        p.drawEllipse(point, radius, radius)
     p.setBrush(Qt.NoBrush)
+    for color, width in ((ink, 3.4), (light, 1.7)):
+        p.setPen(QPen(color, width * unit))
+        p.drawEllipse(points[8], 8 * unit, 8 * unit)
+    p.restore()
 
 
 def title(s):
@@ -72,7 +80,7 @@ def theme(c):
  """.replace("#00E5FF", CYAN if c["theme"] == "Ion" else "#66aaff")
 
 
-def paint_surface(p, hand, w, h, t):
+def paint_surface(p, hand, w, h, accent):
     """Clip the triangulation to the silhouette, including spaces between fingers."""
     mesh = getattr(hand, "surface", None)
     if mesh is None:
@@ -92,44 +100,19 @@ def paint_surface(p, hand, w, h, t):
         path.lineTo(pt((v + after) * 0.5))
     path.closeSubpath()
     box = path.boundingRect()
-    tint = QColor("#53faff" if mesh.measured else "#709fd4")
+    tint = QColor(accent if mesh.measured else "#709fd4")
     p.setPen(QPen(QColor("#400774af"), 6))
     p.drawPath(path)
     p.setPen(QPen(tint, 1.5, Qt.SolidLine if mesh.measured else Qt.DashLine))
     p.drawPath(path)
-    p.save()
     p.setClipPath(path)
     gradient = QLinearGradient(box.topLeft(), box.bottomRight())
     gradient.setColorAt(0, QColor("#2800ecff"))
     gradient.setColorAt(1, QColor("#440053d9"))
     p.fillPath(path, gradient)
     if w > 300:
-        p.setPen(QPen(QColor("#6246dffc"), 0.9))
+        p.setPen(QPen(QColor("#3646dffc"), 0.9))
         p.drawLines([QLineF(pt(a), pt(b)) for a, b in mesh.lines])
-        scan = box.top() + box.height() * (0.5 + 0.5 * math.sin(t * 1.6))
-        p.setPen(QPen(QColor("#885affff"), 1.2))
-        p.drawLine(QPointF(box.left(), scan), QPointF(box.right(), scan))
-    p.restore()
-    p.setPen(QPen(QColor("#e0fcff"), 2.4))
-    for v in mesh.vertices:
-        p.drawPoint(pt(v))
-    if w > 400:
-        p.setPen(QPen(tint, 1.6))
-        for x, dx in ((box.left() - 7, 12), (box.right() + 7, -12)):
-            for y, dy in ((box.top() - 7, 12), (box.bottom() + 7, -12)):
-                p.drawPolyline(
-                    QPolygonF([QPointF(x + dx, y), QPointF(x, y), QPointF(x, y + dy)])
-                )
-        tag = QRectF(
-            max(0, min(w - 160, box.left() - 7)), max(0, box.top() - 32), 160, 20
-        )
-        p.fillRect(tag, QColor("#db061426"))
-        p.setFont(QFont("Consolas", 9))
-        p.drawText(
-            tag,
-            Qt.AlignCenter,
-            f"{hand.side.upper()}  /  {hand.uid:02d}  •  {'EDGE' if mesh.measured else 'ESTIMATE'}",
-        )
     p.restore()
 
 
@@ -193,6 +176,7 @@ class Scope(QWidget):
         self.region = None
         self.motion = PreviewMotion()
         self.skeleton = False
+        self.accent = CYAN
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.PreciseTimer)
         self.timer.timeout.connect(self.update)
@@ -261,33 +245,11 @@ class Scope(QWidget):
             )
         if self.skeleton:
             for hand in self.hands:
-                draw_landmarks(p, hand, w, h)
+                draw_landmarks(p, hand, w, h, self.accent)
             return
         for hand in self.motion.sample(self.hands, time.perf_counter()):
-            paint_surface(p, hand, w, h, t)
-            pts = [QPointF(x * w, y * h) for x, y, z in hand.p]
-            for color, size in [("#88143156", 4), (CYAN, 1.6)]:
-                p.setPen(QPen(QColor(color), size))
-                for i, j in EDGES:
-                    p.drawLine(pts[i], pts[j])
-            for i, q in enumerate(pts):
-                p.setPen(QPen(QColor("#adfcff"), 1.2))
-                p.setBrush(QColor("#081a30"))
-                p.drawEllipse(q, 3.2, 3.2)
-                p.setPen(QPen(QColor("white"), 2))
-                p.drawPoint(q)
-                p.setBrush(Qt.NoBrush)
-                if i and not i % 4:
-                    r = 7 + 2 * math.sin(t * 6)
-                    p.setPen(QColor(CYAN))
-                    p.drawEllipse(q, r, r)
-                    if w > 400:
-                        p.setPen(QPen(QColor("#e8ffff"), 1.5))
-                        p.drawArc(
-                            QRectF(q.x() - 11, q.y() - 11, 22, 22),
-                            int(t * 150 * 16),
-                            115 * 16,
-                        )
+            paint_surface(p, hand, w, h, self.accent)
+            draw_landmarks(p, hand, w, h, self.accent)
         if self.aim is not None:
             center = QPointF(w * self.aim[0], h * self.aim[1])
             for color, size in [("#102036", 4), ("#00ffaa", 2)]:

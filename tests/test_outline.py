@@ -113,7 +113,9 @@ def test_reference_view():
     image = rendered.scaled(640, 480)
     for x, y, z in hand.p:
         pixel = image.pixelColor(round(x * 640), round(y * 480))
-        assert pixel.red() > 220 and pixel.green() < 70
-    assert image.pixelColor(296, 314).green() > 190
+        assert min(pixel.getRgb()[:3]) > 200
+    for x, y in [(296, 314), (224, 120)]:
+        pixel = image.pixelColor(x, y)
+        assert pixel.blue() > 180 and pixel.green() > pixel.red() + 80
     scope.close()
     qt.processEvents()
