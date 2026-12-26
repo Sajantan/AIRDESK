@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gesture lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07131f;color:#e8f7ff;font:16px "Segoe UI",sans-serif}
+section{min-height:90vh;padding:6vh 6%;background:radial-gradient(ellipse at 100% 0,#12415a,transparent 66%);border-bottom:1px solid #285274}
+section:nth-of-type(even){background:radial-gradient(ellipse at 0 100%,#0a4648,transparent 65%)}
+b{color:#50f1de;font:600 12px "Segoe UI";letter-spacing:3px}
+h1{font-size:clamp(24px,5.3vw,52px);line-height:1.1;letter-spacing:-1px;margin:14px 0}
+p{max-width:520px;color:#bdd1e6;line-height:1.5}
+button{background:#44e7ed;border:0;padding:14px 22px;border-radius:8px;font:600 16px "Segoe UI";color:#041823;cursor:pointer}
+button:hover{background:white}
+#pad{margin-top:18px;background:linear-gradient(90deg,#0e2944,#0e2234);border:1px solid #285274;position:relative;border-radius:16px;height:clamp(138px,30vh,300px);user-select:none}
+#orb,#target{position:absolute;display:grid;place-items:center;border-radius:50%;top:50%;transform:translate(-50%,-50%);font-weight:600}
+#target{left:78%;width:104px;height:104px;border:2px dashed #57ecbe;color:#57ecbe}
+#orb{left:22%;width:76px;height:76px;background:radial-gradient(circle at 30% 20%,#c1fdff,#137fc6 68%);color:#001629;box-shadow:0 0 30px #019dff77;touch-action:none;cursor:grab}
+output{display:block;color:#65f8cf;min-height:26px;margin-top:12px}
+input{width:90%;accent-color:#41e9db}
+@media (max-height:540px){
+ section:first-of-type{padding:12px 5%}
+ h1{font-size:24px;margin:6px 0}
+ p{margin:6px 0;font-size:14px}
+ #pad{margin-top:8px}
+ button{padding:9px 16px}
+}
+</style>
+<section>
+<b>AIRDESK &nbsp; / &nbsp; 01 &nbsp; GESTURE LAB</b>
+<h1>Point, pinch and grab</h1>
+<button id="tap">Pinch to click</button>
+<output id="feedback">Point with your index. Pinch and release over the button.</output>
+<div id="pad"><div id="target">DROP</div><div id="orb">GRAB</div></div>
+<p>Aim at the blue disc. Hold a fist with knuckles forward, move it to the ring and open your hand. Pinch thumb and middle finger to reset.</p>
+</section>
+<section><b>02 &nbsp; / &nbsp; FINE CONTROL</b><h1>Drag the slider</h1>
+<input id="level" type="range" value="30"><output id="value">30%</output>
+<p>Hold two fingers together and move up or down to scroll. Fold them before repositioning.</p></section>
+<section><b>03 &nbsp; / &nbsp; TABS</b><h1>Make room</h1>
+<p>Press + Tab. Swipe an open hand sideways to change tabs. Grab a tab by its label and move it sideways. Snap both hands to close the current tab. Clap to minimize the browser.</p></section>
+<section><b>04 &nbsp; / &nbsp; SCALE</b><h1>Look closer</h1>
+<p>Pinch with both hands. Spread them apart to zoom in, then bring them together to zoom out. Press the zoom percentage to reset it.</p></section>
+<section><b>05 &nbsp; / &nbsp; MEDIA</b><h1>Control playback</h1>
+<video muted playsinline style="width:100%;border-radius:14px;background:#06101c"></video>
+<output id="media"></output>
+<p>Choose Media above. Hold an open palm to pause or play. Change the thumb–index gap to adjust the player volume. This test loop is silent. Return to Desktop mode to scroll.</p></section>
+<script>
+const get=id=>document.getElementById(id), orb=get('orb'),pad=get('pad'),feedback=get('feedback');
+let n=0,active=false;
+get('tap').onclick=()=>{feedback.textContent='Click registered   /   '+(++n);get('tap').textContent='Click again'};
+get('level').oninput=e=>get('value').textContent=e.target.value+'%';
+document.oncontextmenu=e=>{e.preventDefault();orb.style.left='22%';orb.style.top='50%';feedback.textContent='Right click   /   Disc reset'};
+orb.onpointerdown=e=>{if(e.button!==0)return;active=true;orb.setPointerCapture(e.pointerId);feedback.textContent='Holding the disc'};
+orb.onpointermove=e=>{if(!active)return;const r=pad.getBoundingClientRect();
+orb.style.left=Math.min(r.width-39,Math.max(39,e.clientX-r.left))+'px';
+orb.style.top=Math.min(r.height-39,Math.max(39,e.clientY-r.top))+'px'};
+orb.onlostpointercapture=()=>{if(!active)return;active=false;
+const a=orb.getBoundingClientRect(),b=get('target').getBoundingClientRect();
+const hit=Math.hypot(a.x+38-b.x-52,a.y+38-b.y-52)<50;
+feedback.textContent=hit?'On target!':'Released. Try dropping inside the ring.';
+get('target').textContent=hit?'HIT':'DROP'};
+const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d'), player=document.querySelector('video');
+canvas.width=560;canvas.height=210;
+function draw(t){
+ ctx.fillStyle='#06101c';ctx.fillRect(0,0,560,210);
+ for(let j=0;j<4;j++){
+  ctx.beginPath();ctx.strokeStyle=['#27eeeb','#2bbbe7','#497fff','#a17aff'][j];ctx.lineWidth=2;
+  for(let x=0;x<561;x++)ctx.lineTo(x,105+Math.sin(x/42-t/700+j*.7)*Math.sin(x*Math.PI/560)*75);
+  ctx.stroke();
+ }
+}
+draw(0);
+player.volume=.5;player.muted=true;
+function statusText(){get('media').textContent=(player.paused?'Paused':'Playing')+'   /   Volume '+Math.round(100*player.volume)+'%'}
+player.onvolumechange=player.onplay=player.onpause=statusText;
+function prepare(){if(player.srcObject)return;
+player.srcObject=canvas.captureStream(24);
+setInterval(()=>{if(!player.paused&&!document.hidden)draw(performance.now())},42)}
+player.addEventListener('prepare',prepare);
+new IntersectionObserver(([entry])=>{if(entry.isIntersecting && !player.dataset.started){player.dataset.started=1;prepare();player.play().catch(statusText)}}).observe(player);
+statusText();
+</script>
