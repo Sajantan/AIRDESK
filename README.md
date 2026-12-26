@@ -25,19 +25,19 @@ The application tracks 21 landmarks per hand, identifies individual fingers, ana
 
 | Gesture | Action |
 |---|---|
-| ☝️ Extend index finger | Move cursor |
-| 🤏 Pinch index and thumb | Left click |
+| Extend index finger | Move cursor |
+| Pinch index and thumb | Left click |
 | Double pinch | Double click |
 | Pinch middle finger and thumb | Right click |
-| ✊ Closed fist facing camera | Grab |
+| Closed fist facing camera | Grab |
 | Move closed fist | Drag |
-| 🖐️ Open hand | Release |
+| Open hand | Release |
 | Two fingers moving upward | Scroll up |
 | Two fingers moving downward | Scroll down |
 | Two-handed pinch apart | Zoom in |
 | Two-handed pinch together | Zoom out |
 | Snap fingers on both hands | Close active tab/window |
-| 👏 Clap | Minimize window |
+| Clap | Minimize window |
 | Open-hand horizontal swipe | Switch tabs |
 | Three-finger horizontal swipe | Switch applications |
 
